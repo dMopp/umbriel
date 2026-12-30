@@ -3284,6 +3284,50 @@ static bool test_effect_bounds(struct fixture* fixture) {
   return ok;
 }
 
+// A fading blur scales its radius below one texel, where bilinear filtering makes up most of its reach. Content that
+// changes beside it must repaint every pixel the blur carries it to, so the frame matches a full repaint.
+static bool test_blur_reach(struct fixture* fixture) {
+  const float black[4] = {0, 0, 0, 1}, white[4] = {1, 1, 1, 1};
+  struct wlr_swapchain* swapchain = create_swapchain(fixture);
+  struct wlr_scene* scene = wlr_scene_create();
+  struct wlr_scene_output* output = wlr_scene_output_create(scene, fixture->output);
+  bool ok = check(swapchain != NULL && scene != NULL && output != NULL, "blur reach scene");
+  wlr_scene_set_blur_data(scene, 3, 1, 0, 1, 1, 1);
+  wlr_scene_rect_create(&scene->tree, TEST_WIDTH, TEST_HEIGHT, black);
+  struct wlr_scene_rect* stripe = wlr_scene_rect_create(&scene->tree, 2, TEST_HEIGHT, black);
+  struct wlr_scene_blur* blur = wlr_scene_blur_create(&scene->tree, TEST_WIDTH, TEST_HEIGHT);
+  wlr_scene_blur_set_strength(blur, 0.5f);
+  ok = ok && warm_up(output, swapchain);
+  wlr_scene_rect_set_color(stripe, white);
+
+  uint8_t pixels[2][TEST_HEIGHT * TEST_WIDTH * 4] = {0};
+  for (int full = 0; ok && full < 2; ++full) {
+    if (full) {
+      scene_output_damage_whole(output);
+    }
+    struct wlr_output_state state;
+    struct wlr_buffer* buffer = render_frame(output, swapchain, &state);
+    ok &= check(
+        buffer != NULL && read_buffer(fixture, buffer, DRM_FORMAT_ARGB8888, TEST_WIDTH * 4, pixels[full]),
+        "blur reach frame"
+    );
+    wlr_buffer_unlock(buffer);
+    wlr_output_state_finish(&state);
+  }
+  int largest = 0;
+  for (size_t i = 0; i < sizeof(pixels[0]); ++i) {
+    const int difference = abs(pixels[0][i] - pixels[1][i]);
+    largest = difference > largest ? difference : largest;
+  }
+  if (largest > 1) {
+    fprintf(stderr, "blur reach: %d off a full repaint\n", largest);
+  }
+  ok &= check(largest <= 1, "a blur repaints everything its kernel reaches");
+  wlr_scene_node_destroy(&scene->tree.node);
+  wlr_swapchain_destroy(swapchain);
+  return ok;
+}
+
 // At fractional scales a blur node's visible region grows by a physical
 // pixel; the blur composite still paints only the node box.
 static bool test_blur_bounds(struct fixture* fixture) {
@@ -6652,6 +6696,8 @@ static bool live_blur_scene_init(
   // No noise: it hashes the interpolated texture coordinate, which moves in its last bits with the shape of
   // the redrawn rectangles, so two correct frames with different damage differ by up to the noise amount.
   wlr_scene_set_blur_data(s->scene, 2, 2, 0.0f, 0.9f, 1.1f, 1.2f);
+  // The steps are laid out for a reach of 16 pixels.
+  s->scene->blur_data.radius = 1.5f;
   const float white[4] = {1, 1, 1, 1};
   const float blue[4] = {0, 0, 1, 1};
   // Translucent, so raised above the blur it covers nothing.
@@ -7149,6 +7195,8 @@ static bool live_blur_unkept_padding(struct fixture* fixture, int frames, int ch
     return false;
   }
   wlr_scene_set_blur_data(s.scene, 3, 2, 0.0f, 1.0f, 1.0f, 1.0f);
+  // The steps are laid out for a reach of 32 pixels.
+  s.scene->blur_data.radius = 1.5f;
   const float gray[4] = {0.5f, 0.5f, 0.5f, 1};
   wlr_scene_rect_create(&s.scene->tree, 160, 64, gray);
   struct wlr_scene_rect* pane = wlr_scene_rect_create(&s.scene->tree, 48, 64, gray);
@@ -7529,6 +7577,7 @@ int main(int argc, char* argv[]) {
     ok = test_offscreen_margin(&fixture);
   } else if (strcmp(argv[1], "blur-bounds") == 0) {
     ok = test_blur_bounds(&fixture);
+    ok &= test_blur_reach(&fixture);
     ok &= test_glass_inputs(&fixture);
     ok &= test_clipped_backdrop(&fixture);
   } else if (strcmp(argv[1], "blur-covered-bottom") == 0) {

@@ -21,8 +21,12 @@ bool blur_data_should_parameters_blur_effects(const struct blur_data* blur_data)
 }
 
 int blur_data_calc_size(struct blur_data* blur_data) {
+  if (!is_scene_blur_enabled(blur_data)) {
+    return 0;
+  }
+  // Bilinear filtering reaches past the kernel's own offsets, which matters most below a radius of one.
   // Sampling support must round outward at fractional output scales.
-  return (int)ceilf(ldexpf(blur_data->radius, blur_data->num_passes + 1));
+  return (int)ceilf(ldexpf(blur_data->radius + 0.5f, blur_data->num_passes + 1));
 }
 
 static float lerp(float a, float b, float f) { return (a * (1.0 - f)) + (b * f); }
@@ -49,7 +53,7 @@ struct blur_data blur_data_apply_strength(struct blur_data* ref_blur_data, float
 
   // Calculate the new blur strength from the new alpha multiplied blur size
   // Also make sure that the values are never larger than the initial values
-  int new_size = blur_data_calc_size(ref_blur_data) * strength;
+  int new_size = (int)ceilf(ldexpf(ref_blur_data->radius, ref_blur_data->num_passes + 1)) * strength;
   blur_data.num_passes = fmax(0, fmin(ref_blur_data->num_passes, ceilf(log2(new_size / ref_blur_data->radius))));
   blur_data.radius = fmax(0, fmin(ref_blur_data->radius, new_size / pow(2, blur_data.num_passes + 1)));
 
