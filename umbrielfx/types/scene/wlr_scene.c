@@ -37,6 +37,7 @@
 #include "umbrielfx/types/scene/border.h"
 #include "umbrielfx/types/scene/input.h"
 #include "umbrielfx/types/scene/output.h"
+#include "umbrielfx/types/scene/rect.h"
 #include "umbrielfx/types/scene/shadow.h"
 #include "umbrielfx/types/scene_capture.h"
 #include "util/array.h"
@@ -1026,6 +1027,50 @@ void wlr_scene_rect_set_size(struct wlr_scene_rect* rect, int width, int height)
   rect->width = width;
   rect->height = height;
   scene_node_update(&rect->node, NULL);
+}
+
+void umbrielfx_scene_rect_set_box(struct wlr_scene_rect* rect, int x, int y, int width, int height) {
+  struct wlr_scene_node* node = &rect->node;
+  if (node->x == x && node->y == y && rect->width == width && rect->height == height) {
+    return;
+  }
+  struct wlr_scene* scene = scene_node_get_root(node);
+  struct scene_effects* effects = scene_effects_get(scene, false);
+  int lx, ly;
+  // Corners, holes, effects and fractional transforms draw differently at a new size.
+  const bool plain = scene->update_batch_depth > 0
+      && wlr_scene_node_coords(node, &lx, &ly)
+      && fx_corner_radii_is_empty(&rect->corners)
+      && wlr_box_empty(&rect->clipped_region.area)
+      && (effects == NULL || (effect_over_node(node) == NULL && scene_node_drawn_expand(node) == 0))
+      && !scene_presentation_transform(node).active;
+  if (!plain) {
+    wlr_scene_rect_set_size(rect, width, height);
+    wlr_scene_node_set_position(node, x, y);
+    return;
+  }
+
+  assert(width >= 0 && height >= 0);
+  lx += x - node->x;
+  ly += y - node->y;
+  node->x = x;
+  node->y = y;
+  rect->width = width;
+  rect->height = height;
+  scene_node_note_update(node);
+  scene_lights_sync(effects, node);
+
+  pixman_region32_t box, update, left;
+  pixman_region32_init_rect(&box, lx, ly, width, height);
+  pixman_region32_init(&update);
+  pixman_region32_init(&left);
+  pixman_region32_union(&update, &node->visible, &box);
+  pixman_region32_subtract(&left, &node->visible, &box);
+  // The flush adds the newly visible pixels.
+  scene_batch_update(scene, &update, &left);
+  pixman_region32_fini(&left);
+  pixman_region32_fini(&update);
+  pixman_region32_fini(&box);
 }
 
 void wlr_scene_rect_set_color(struct wlr_scene_rect* rect, const float color[static 4]) {

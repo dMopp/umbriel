@@ -21,6 +21,8 @@ namespace umbriel {
     Cheatsheet = 1U << 4,
     QuitConfirm = 1U << 5,
     ShellMaterial = 1U << 6,
+    // The screenshot selection follows the pointer, which can move many times per frame.
+    Selection = 1U << 7,
   };
 
   // Session-lock blanking stays immediate, preventing a frame from exposing

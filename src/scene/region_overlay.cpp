@@ -1,6 +1,7 @@
 #include "scene/region_overlay.h"
 
 #include "config/config.h"
+#include "scene/update_batch.h"
 #include "wlr.h"
 
 #include <algorithm>
@@ -58,6 +59,8 @@ namespace umbriel {
   void RegionOverlay::update(CaptureOverlay& overlay, const Frame& frame) {
     const auto& [bounds, selection, output, scale, labelOutput, selectionScale, confirm, pickOutput, shortcuts] = frame;
     const auto [x, y, w, h] = selection;
+    // The shades cover almost the whole output. Repainting them on every motion drops frames until the GPU clocks up.
+    const SceneUpdateBatch batch(overlay.controls()->node);
     const bool selected = w > 0 && h > 0;
     const int right = x + w;
     const int bottom = y + h;

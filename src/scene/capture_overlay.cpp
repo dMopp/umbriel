@@ -14,8 +14,7 @@ namespace umbriel {
     const bool visible = width > 0 && height > 0;
     wlr_scene_node_set_enabled(&rect->node, visible);
     if (visible) {
-      wlr_scene_rect_set_size(rect, width, height);
-      wlr_scene_node_set_position(&rect->node, x, y);
+      umbrielfx_scene_rect_set_box(rect, x, y, width, height);
     }
   }
   CaptureOverlay::~CaptureOverlay() {

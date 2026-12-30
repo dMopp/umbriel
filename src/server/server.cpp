@@ -551,6 +551,7 @@ namespace umbriel {
             .modifiers = [this] { return m_bindings->modifiers(); },
             .spaceHeld = [this] { return m_keyboards->holdsKeysym(XKB_KEY_space); },
             .begun = [this] { m_cursor->beginSelection(); },
+            .moved = [this] { m_chrome->markDirty(Dirty::Selection); },
             .cursorChanged =
                 [this] {
                   if (!m_sessionState.stopping()) {

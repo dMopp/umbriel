@@ -9,12 +9,14 @@ namespace umbriel {
 
   Overlays::Overlays(
       wlr_scene_tree* parent, wl_event_loop* loop, const DesktopOutputs& outputs, const SessionState& session,
-      const ScreenshotSelection& selection, Hooks hooks
+      ScreenshotSelection& selection, Hooks hooks
   )
       : m_selection(selection), m_hooks(std::move(hooks)),
         m_cheatsheet(outputs, session, wlr_scene_tree_create(parent)),
         m_banner(outputs, loop, wlr_scene_tree_create(parent)), m_confirmation(outputs, wlr_scene_tree_create(parent)) {
   }
+
+  void Overlays::redrawSelection() { m_selection.redraw(); }
 
   void Overlays::relayoutConfirmation() {
     if (m_confirmation.relayout()) {

@@ -43,6 +43,9 @@ namespace umbriel {
     if (has(pending, Dirty::QuitConfirm)) {
       m_overlays.relayoutConfirmation();
     }
+    if (has(pending, Dirty::Selection)) {
+      m_overlays.redrawSelection();
+    }
   }
 
   void DesktopChrome::updateBackdrop() {

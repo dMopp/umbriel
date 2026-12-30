@@ -10,6 +10,13 @@
 void wlr_scene_rect_set_corner_radius(struct wlr_scene_rect* rect, int corner_radius);
 
 /**
+ * Change the position and size of an existing rectangle node together. Inside
+ * an update batch, a plain rectangle damages only the pixels it leaves or
+ * newly covers: those it keeps covering show the same flat color.
+ */
+void umbrielfx_scene_rect_set_box(struct wlr_scene_rect* rect, int x, int y, int width, int height);
+
+/**
  * Change the rounded corners of an existing rectangle node.
  */
 void wlr_scene_rect_set_corner_radii(struct wlr_scene_rect* rect, struct fx_corner_radii);

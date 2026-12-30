@@ -3,6 +3,7 @@
 // updates.
 #include "render_fixture.h"
 #include "umbrielfx/types/scene/blur.h"
+#include "umbrielfx/types/scene/rect.h"
 #include "umbrielfx/types/scene/update.h"
 
 static bool render_frame_with_options(
@@ -451,6 +452,39 @@ static bool test_update_batch(struct fixture* fixture) {
   pixman_region32_init_rect(&raised, 3, 5, 5, 6);
   ok &= check(pixman_region32_equal(damage, &raised), "raising a hidden rect damages its entire newly visible area");
   pixman_region32_fini(&raised);
+
+  // A translucent shade that grows and one that moves its near edge, as around a screenshot selection.
+  wlr_scene_node_destroy(&cover->node);
+  wlr_scene_node_set_position(&rect->node, 2, 2);
+  wlr_scene_rect_set_size(rect, 10, 4);
+  pixman_region32_t delta;
+  pixman_region32_init_rect(&delta, 2, 6, 10, 1);
+  pixman_region32_clear(damage);
+  umbrielfx_scene_begin_update_batch(batched.scene);
+  umbrielfx_scene_rect_set_box(rect, 2, 2, 10, 5);
+  umbrielfx_scene_end_update_batch(batched.scene);
+  ok &= check(pixman_region32_equal(damage, &delta), "growing a rect damages only the strip it gains");
+  pixman_region32_fini(&delta);
+
+  pixman_region32_init_rect(&delta, 2, 2, 10, 2);
+  pixman_region32_clear(damage);
+  umbrielfx_scene_begin_update_batch(batched.scene);
+  umbrielfx_scene_rect_set_box(rect, 2, 4, 10, 3);
+  umbrielfx_scene_end_update_batch(batched.scene);
+  ok &= check(pixman_region32_equal(damage, &delta), "moving one edge inward damages only the strip it leaves");
+  ok &= check(
+      !pixman_region32_contains_point(&rect->node.visible, 5, 3, NULL)
+          && pixman_region32_contains_point(&rect->node.visible, 5, 5, NULL),
+      "the rect is visible at its new box alone"
+  );
+  pixman_region32_fini(&delta);
+
+  wlr_scene_rect_set_corner_radius(rect, 1);
+  pixman_region32_clear(damage);
+  umbrielfx_scene_begin_update_batch(batched.scene);
+  umbrielfx_scene_rect_set_box(rect, 2, 4, 9, 3);
+  umbrielfx_scene_end_update_batch(batched.scene);
+  ok &= check(pixman_region32_contains_point(damage, 5, 5, NULL), "a rounded rect repaints in full");
 
   batch_scene_finish(&separate);
   batch_scene_finish(&batched);

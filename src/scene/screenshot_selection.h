@@ -70,6 +70,8 @@ namespace umbriel {
       std::function<bool()> spaceHeld;
       // The selection takes over the pointer.
       std::function<void()> begun;
+      // The region is out of date on screen: call redraw() before the next frame.
+      std::function<void()> moved;
       // The cursor shape is stale: motion() has a new one, or the selection returned the pointer.
       std::function<void()> cursorChanged;
     };
@@ -99,6 +101,8 @@ namespace umbriel {
     void axis(double delta);
     // Follows the pointer. Returns the shape it takes, empty to hide it.
     const char* motion();
+    // Draws the region where the last motion left it.
+    void redraw();
 
   private:
     enum class State : uint8_t { Idle, WaitingForRelease, Selecting };

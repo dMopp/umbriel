@@ -29,7 +29,7 @@ namespace umbriel {
     // Creates the overlays under `parent`, bottom to top: cheatsheet, banner, confirmation.
     Overlays(
         wlr_scene_tree* parent, wl_event_loop* loop, const DesktopOutputs& outputs, const SessionState& session,
-        const ScreenshotSelection& selection, Hooks hooks
+        ScreenshotSelection& selection, Hooks hooks
     );
 
     Overlays(const Overlays&) = delete;
@@ -41,6 +41,7 @@ namespace umbriel {
 
     // Re-renders the confirmation for the outputs as they are now.
     void relayoutConfirmation();
+    void redrawSelection();
     // Screenshot shortcuts leave overlays in place. Only a press that hides the banner is consumed here.
     bool dismissForPress(double lx, double ly, bool screenshotShortcut);
     // Hides the cheatsheet if it is visible; returns whether it was.
@@ -53,7 +54,7 @@ namespace umbriel {
     const char* visibleName() const;
 
   private:
-    const ScreenshotSelection& m_selection;
+    ScreenshotSelection& m_selection;
     Hooks m_hooks;
     // The scene teardown destroys their trees.
     Cheatsheet m_cheatsheet;

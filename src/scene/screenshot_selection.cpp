@@ -319,6 +319,21 @@ namespace umbriel {
           );
       return "pointer";
     }
+    m_hooks.moved();
+    return region.cursor(x, y, session.modifier(m_hooks));
+  }
+
+  void ScreenshotSelection::redraw() {
+    if (m_state != State::Selecting || m_session->request.mode != Mode::Region) {
+      return;
+    }
+    auto& session = *m_session;
+    const auto& outputs = session.request.outputs;
+    const auto& region = session.region;
+    const auto it = std::ranges::find_if(outputs, [this](const CaptureOutput& output) {
+      return wlr_box_contains_point(&output.box, m_pointer.x, m_pointer.y);
+    });
+    const auto& output = it == outputs.end() ? outputs.front() : *it;
     // The size stays with the selection when the pointer is on an output the selection does not touch.
     const auto touches = [&region](const CaptureOutput& candidate) {
       wlr_box hit{};
@@ -338,6 +353,5 @@ namespace umbriel {
              .confirm = session.request.confirm || !region.dragging(),
              .shortcuts = session.request.shortcuts}
         );
-    return region.cursor(x, y, session.modifier(m_hooks));
   }
 } // namespace umbriel
